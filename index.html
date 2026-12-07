@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>KitaNabung — Tabungan Berdua</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=6" />
+</head>
+<body>
+
+  <!-- LOADING OVERLAY -->
+  <div id="loading-bar" class="loading-bar hidden">
+    <div class="loading-spinner"></div>
+    <span id="loading-text">Menyinkronkan data...</span>
+  </div>
+
+  <!-- LOCK SCREEN (DUAL PIN: 1404 & 2811) -->
+  <div id="lock-screen" class="lock-screen">
+    <div class="lock-card">
+      <div class="couple-avatars lock-avatars">
+        <img src="images/1.jpeg" alt="User 1" onerror="this.src='https://ui-avatars.com/api/?name=Iqra&background=6366f1&color=fff'">
+        <img src="images/2.jpeg" alt="User 2" onerror="this.src='https://ui-avatars.com/api/?name=Dila&background=ec4899&color=fff'">
+      </div>
+      <h2>Tabungan Kita</h2>
+      <p id="lock-subtitle">Masukkan PIN pribadimu untuk masuk</p>
+      <div class="pin-dots" id="pin-dots">
+        <span></span><span></span><span></span><span></span>
+      </div>
+      <div class="pin-pad">
+        <button onclick="enterPin('1')">1</button>
+        <button onclick="enterPin('2')">2</button>
+        <button onclick="enterPin('3')">3</button>
+        <button onclick="enterPin('4')">4</button>
+        <button onclick="enterPin('5')">5</button>
+        <button onclick="enterPin('6')">6</button>
+        <button onclick="enterPin('7')">7</button>
+        <button onclick="enterPin('8')">8</button>
+        <button onclick="enterPin('9')">9</button>
+        <button class="pin-action" onclick="clearPin()">C</button>
+        <button onclick="enterPin('0')">0</button>
+        <button class="pin-action" onclick="deletePin()">⌫</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP CONTAINER -->
+  <div class="app-shell">
+    <!-- HEADER -->
+    <header class="app-header">
+      <div class="header-left">
+        <div class="couple-avatars">
+          <img id="avatar-1" src="images/1.jpeg" alt="Foto 1" onerror="this.src='https://ui-avatars.com/api/?name=Iqra&background=6366f1&color=fff'">
+          <img id="avatar-2" src="images/2.jpeg" alt="Foto 2" onerror="this.src='https://ui-avatars.com/api/?name=Dila&background=ec4899&color=fff'">
+        </div>
+        <div>
+          <span class="greeting-sub" id="active-user-badge">Login sebagai: Iqra</span>
+          <h1 id="couple-title">Iqra &amp; Dila</h1>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" title="Refresh / Sinkron Data" onclick="fetchCloudData(true)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
+        </button>
+        <button class="icon-btn" id="btn-privacy" title="Sensor Saldo" onclick="togglePrivacy()">
+          <svg id="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+        </button>
+        <button class="icon-btn" id="btn-theme" title="Ganti Tema" onclick="toggleTheme()">
+          <svg id="icon-theme" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+        <button class="icon-btn" title="Kunci / Ganti PIN" onclick="lockApp()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- CONTENT VIEWS -->
+    <main class="app-content">
+
+      <!-- TAB 1: BERANDA (DASHBOARD) -->
+      <section id="view-home" class="view active">
+        <!-- TOTAL BALANCE HERO CARD -->
+        <div class="hero-card">
+          <div class="hero-top">
+            <span class="hero-label">Total Tabungan Terkumpul</span>
+            <span class="streak-badge" id="streak-badge">🔥 0 Hari Streak</span>
+          </div>
+          <div class="hero-amount money-value" id="total-balance">Rp 0</div>
+          <div class="hero-progress-wrap" id="hero-progress-wrap">
+            <div class="progress-bar-bg">
+              <div class="progress-bar-fill" id="total-progress-bar" style="width: 0%"></div>
+            </div>
+            <div class="hero-meta">
+              <span id="total-progress-text">Tabungan Umum</span>
+              <span class="money-value" id="total-target-text">Tanpa target khusus</span>
+            </div>
+          </div>
+
+          <!-- KONTRIBUSI BERDUA -->
+          <div class="contribution-box">
+            <div class="contrib-item">
+              <img src="images/1.jpeg" alt="P1" onerror="this.src='https://ui-avatars.com/api/?name=Iqra&background=6366f1&color=fff'">
+              <div class="contrib-info">
+                <span class="contrib-name" id="name-p1-card">Iqra</span>
+                <strong class="contrib-val money-value" id="contrib-p1">Rp 0</strong>
+              </div>
+              <span class="contrib-pct" id="pct-p1">0%</span>
+            </div>
+            <div class="contrib-divider"></div>
+            <div class="contrib-item">
+              <img src="images/2.jpeg" alt="P2" onerror="this.src='https://ui-avatars.com/api/?name=Dila&background=ec4899&color=fff'">
+              <div class="contrib-info">
+                <span class="contrib-name" id="name-p2-card">Dila</span>
+                <strong class="contrib-val money-value" id="contrib-p2">Rp 0</strong>
+              </div>
+              <span class="contrib-pct" id="pct-p2">0%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- QUICK ACTIONS (3 TOMBOL UTAMA) -->
+        <div class="quick-actions">
+          <button class="qa-btn primary" onclick="openTxModal('deposit')">
+            <span class="qa-icon">+</span>
+            <span>Setor</span>
+          </button>
+          <button class="qa-btn secondary" onclick="openTxModal('jajan')">
+            <span class="qa-icon">🍔</span>
+            <span>Jajan / Tarik</span>
+          </button>
+          <button class="qa-btn secondary" onclick="openGoalModal()">
+            <span class="qa-icon">🎯</span>
+            <span>Celengan</span>
+          </button>
+        </div>
+
+        <!-- CELENGAN AKTIF (MUNCUL JIKA SUDAH DIBUAT) -->
+        <div id="home-goals-section" class="hidden">
+          <div class="section-header">
+            <h2>Celengan Kita</h2>
+            <button class="text-btn" onclick="switchTab('goals')">Lihat Semua</button>
+          </div>
+          <div id="home-goals-list" class="goals-list"></div>
+        </div>
+
+        <!-- MUTASI TERBARU -->
+        <div class="section-header">
+          <h2>Aktivitas Terbaru</h2>
+          <button class="text-btn" onclick="switchTab('history')">Riwayat</button>
+        </div>
+        <div id="home-tx-list" class="tx-list"></div>
+      </section>
+
+      <!-- TAB 2: CELENGAN (GOALS) -->
+      <section id="view-goals" class="view">
+        <div class="section-header">
+          <h2>Celengan Target</h2>
+          <button class="btn-sm-primary" onclick="openGoalModal()">+ Tambah</button>
+        </div>
+        <div id="all-goals-list" class="goals-list"></div>
+      </section>
+
+      <!-- TAB 3: WISHLIST -->
+      <section id="view-wishlist" class="view">
+        <div class="section-header">
+          <h2>Wishlist Berdua</h2>
+          <button class="btn-sm-primary" onclick="openWishModal()">+ Impian</button>
+        </div>
+        <p class="section-desc">Catat barang atau liburan impian dulu. Kalau sudah siap nabung, langsung ubah jadi celengan!</p>
+        <div id="wishlist-container" class="wishlist-grid"></div>
+      </section>
+
+      <!-- TAB 4: RIWAYAT & PENGATURAN -->
+      <section id="view-history" class="view">
+        <div class="section-header">
+          <h2>Riwayat Mutasi</h2>
+          <button class="btn-sm-outline" onclick="exportCSV()">📥 Export CSV</button>
+        </div>
+
+        <!-- FILTER RIWAYAT -->
+        <div class="filter-row">
+          <select id="filter-goal" onchange="renderHistory()">
+            <option value="all">Semua Tabungan</option>
+          </select>
+          <select id="filter-person" onchange="renderHistory()">
+            <option value="all">Semua Aktivitas</option>
+            <option value="p1" id="opt-p1">Iqra</option>
+            <option value="p2" id="opt-p2">Dila</option>
+            <option value="both">🍔 Jajan Berdua</option>
+          </select>
+        </div>
+
+        <div id="full-tx-list" class="tx-list"></div>
+
+        <!-- PENGATURAN PRIBADI -->
+        <div class="settings-card">
+          <h3>Pengaturan Akun &amp; PIN Berdua</h3>
+          <div class="form-group">
+            <label>Nama Anggota 1 (images/1.jpeg)</label>
+            <input type="text" id="set-name1" placeholder="Iqra">
+          </div>
+          <div class="form-group">
+            <label>Nomor WhatsApp Anggota 1</label>
+            <input type="tel" id="set-wa1" placeholder="08224811">
+          </div>
+          <div class="form-group">
+            <label>PIN Anggota 1 (4 Digit)</label>
+            <input type="text" id="set-pin1" maxlength="4" inputmode="numeric" placeholder="1404">
+          </div>
+
+          <hr style="border:none; border-top:1px dashed var(--border); margin:16px 0;">
+
+          <div class="form-group">
+            <label>Nama Anggota 2 (images/2.jpeg)</label>
+            <input type="text" id="set-name2" placeholder="Dila">
+          </div>
+          <div class="form-group">
+            <label>Nomor WhatsApp Anggota 2</label>
+            <input type="tel" id="set-wa2" placeholder="123456789">
+          </div>
+          <div class="form-group">
+            <label>PIN Anggota 2 (4 Digit)</label>
+            <input type="text" id="set-pin2" maxlength="4" inputmode="numeric" placeholder="2811">
+          </div>
+
+          <button class="btn-full-primary" onclick="saveSettings()">Simpan ke Spreadsheet</button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- BOTTOM NAVIGATION -->
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-tab="home" onclick="switchTab('home')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+        <span>Beranda</span>
+      </button>
+      <button class="nav-item" data-tab="goals" onclick="switchTab('goals')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
+        <span>Celengan</span>
+      </button>
+      <button class="nav-fab" onclick="openTxModal('deposit')" title="Catat Setoran">
+        <span>+</span>
+      </button>
+      <button class="nav-item" data-tab="wishlist" onclick="switchTab('wishlist')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+        <span>Wishlist</span>
+      </button>
+      <button class="nav-item" data-tab="history" onclick="switchTab('history')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+        <span>Riwayat</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL: TRANSAKSI SETOR / JAJAN BERDUA / TARIK -->
+  <div id="modal-tx" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="modal-tx-title">Setor Tabungan</h3>
+        <button class="close-btn" onclick="closeModal('modal-tx')">&times;</button>
+      </div>
+
+      <div class="tx-type-switch three-cols">
+        <button id="tab-deposit" class="active" onclick="setTxType('deposit')">+ Setor</button>
+        <button id="tab-jajan" onclick="setTxType('jajan')">🍔 Jajan Berdua</button>
+        <button id="tab-withdraw" onclick="setTxType('withdraw')">− Tarik Pribadi</button>
+      </div>
+
+      <!-- PILIHAN ORANG -->
+      <div class="form-group" id="tx-person-group">
+        <label id="tx-person-label">Siapa yang transaksi?</label>
+        <div class="person-selector">
+          <label class="person-option">
+            <input type="radio" name="tx-person" value="p1" checked>
+            <div class="person-card">
+              <img src="images/1.jpeg" alt="1" onerror="this.src='https://ui-avatars.com/api/?name=Iqra&background=6366f1&color=fff'">
+              <span id="radio-p1-name">Iqra</span>
+            </div>
+          </label>
+          <label class="person-option">
+            <input type="radio" name="tx-person" value="p2">
+            <div class="person-card">
+              <img src="images/2.jpeg" alt="2" onerror="this.src='https://ui-avatars.com/api/?name=Dila&background=ec4899&color=fff'">
+              <span id="radio-p2-name">Dila</span>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- INFO JAJAN BERDUA -->
+      <div id="jajan-info-banner" class="jajan-banner hidden">
+        <span>🍔</span>
+        <div>
+          <strong>Pengeluaran Jajan Berdua</strong>
+          <p>Dana otomatis memotong saldo berdua secara adil (50:50).</p>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Sumber / Tujuan Tabungan</label>
+        <select id="tx-goal"></select>
+      </div>
+
+      <div class="form-group">
+        <label>Nominal (Rp)</label>
+        <div class="amount-display" id="tx-amount-display">Rp 0</div>
+        <div class="custom-keypad">
+          <button type="button" onclick="appendDigit('1')">1</button>
+          <button type="button" onclick="appendDigit('2')">2</button>
+          <button type="button" onclick="appendDigit('3')">3</button>
+          <button type="button" onclick="appendDigit('4')">4</button>
+          <button type="button" onclick="appendDigit('5')">5</button>
+          <button type="button" onclick="appendDigit('6')">6</button>
+          <button type="button" onclick="appendDigit('7')">7</button>
+          <button type="button" onclick="appendDigit('8')">8</button>
+          <button type="button" onclick="appendDigit('9')">9</button>
+          <button type="button" onclick="appendDigit('000')">000</button>
+          <button type="button" onclick="appendDigit('0')">0</button>
+          <button type="button" class="kp-del" onclick="backspaceDigit()">⌫</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label id="tx-note-label">Catatan (Opsional)</label>
+        <input type="text" id="tx-note" placeholder="Misal: Sisa uang jajan hari ini">
+      </div>
+
+      <button class="btn-full-primary" id="btn-submit-tx" onclick="submitTransaction()">Simpan Transaksi</button>
+    </div>
+  </div>
+
+  <!-- MODAL: TAMBAH CELENGAN -->
+  <div id="modal-goal" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>Buat Celengan Baru</h3>
+        <button class="close-btn" onclick="closeModal('modal-goal')">&times;</button>
+      </div>
+      <div class="form-group">
+        <label>Nama Tujuan Tabungan</label>
+        <input type="text" id="goal-title" placeholder="Contoh: Liburan Akhir Tahun">
+      </div>
+      <div class="form-group">
+        <label>Ikon Emoji</label>
+        <input type="text" id="goal-icon" value="✈️" maxlength="2">
+      </div>
+      <div class="form-group">
+        <label>Target Nominal (Rp)</label>
+        <input type="number" id="goal-target" placeholder="2000000">
+      </div>
+      <div class="form-group">
+        <label>Skema Nabung</label>
+        <select id="goal-split">
+          <option value="free">Bebas Setor (Fleksibel)</option>
+          <option value="split">Bagi Rata 50:50 (Target dibagi 2)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Dana Disimpan Di (Rekening/E-Wallet)</label>
+        <input type="text" id="goal-holder" placeholder="Contoh: SeaBank Iqra / DANA Dila">
+      </div>
+      <button class="btn-full-primary" onclick="submitGoal()">Buat Celengan</button>
+    </div>
+  </div>
+
+  <!-- MODAL: TAMBAH WISHLIST -->
+  <div id="modal-wish" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>Tambah Wishlist Berdua</h3>
+        <button class="close-btn" onclick="closeModal('modal-wish')">&times;</button>
+      </div>
+      <div class="form-group">
+        <label>Nama Barang / Tujuan</label>
+        <input type="text" id="wish-title" placeholder="Contoh: Kamera Instax / Makan Malam">
+      </div>
+      <div class="form-group">
+        <label>Estimasi Harga (Rp)</label>
+        <input type="number" id="wish-price" placeholder="850000">
+      </div>
+      <div class="form-group">
+        <label>Catatan / Link</label>
+        <input type="text" id="wish-note" placeholder="Beli pas tanggal kembar">
+      </div>
+      <button class="btn-full-primary" onclick="submitWish()">Simpan Wishlist</button>
+    </div>
+  </div>
+
+<!-- TOAST NOTIFICATION -->
+  <div id="toast" class="toast hidden"></div>
+  <script src="app.js?v=6"></script>
+</body>
+</html>
