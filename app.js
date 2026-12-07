@@ -3,11 +3,11 @@ const LOCAL_PREFS_KEY = 'kitanabung_local_prefs_v3';
 
 let state = {
   settings: {
-    name1: 'Nama',
-    wa1: '08123456789',
+    name1: '',
+    wa1: '',
     pin1: '',
-    name2: 'Nama',
-    wa2: '08123456789',
+    name2: '',
+    wa2: '',
     pin2: ''
   },
   goals: [],
