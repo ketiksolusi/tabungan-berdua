@@ -21,6 +21,7 @@ let currentTxType = 'deposit';
 let currentAmountStr = '';
 let enteredPin = '';
 let isSettingsLoaded = false;
+let pendingWaData = { phone: '', msg: '' };
 
 function loadLocalPrefs() {
   try {
@@ -85,7 +86,6 @@ function getPartnerInfo() {
 
 // INIT
 document.addEventListener('DOMContentLoaded', async () => {
-  // Sembunyikan lock screen dulu sambil mengecek apakah PIN sudah disetting di Sheet
   document.getElementById('lock-screen').classList.add('hidden');
   applyTheme();
   applyPrivacy();
@@ -146,14 +146,12 @@ function checkPinRequirement() {
   const hasPin1 = /^\d{4}$/.test(state.settings.pin1);
   const hasPin2 = /^\d{4}$/.test(state.settings.pin2);
 
-  // Jika belum ada PIN yang disetting di apk/sheet, langsung masuk tanpa lock screen
   if (!hasPin1 && !hasPin2) {
     if (!currentUser) currentUser = 'p1';
     document.getElementById('lock-screen').classList.add('hidden');
     return;
   }
 
-  // Jika PIN sudah disetting dan user belum login, tampilkan lock screen
   if (!currentUser) {
     document.getElementById('lock-subtitle').textContent = 'Masukkan PIN pribadimu untuk masuk';
     document.getElementById('lock-screen').classList.remove('hidden');
@@ -701,7 +699,6 @@ function openGoalModal() {
 
 async function submitGoal() {
   const title = document.getElementById('goal-title').value.trim();
-  const icon = document.getElementById('goal-icon') ? document.getElementById('goal-icon').value.trim() : '';
   const target = Number(document.getElementById('goal-target').value);
   const split = document.getElementById('goal-split').value;
   const holder = document.getElementById('goal-holder').value.trim();
@@ -714,7 +711,7 @@ async function submitGoal() {
   const newGoal = {
     id: 'g_' + Date.now(),
     title,
-    icon,
+    icon: '',
     target,
     split,
     holder
@@ -800,13 +797,59 @@ async function deleteWish(id) {
   renderWishlist();
 }
 
-// WHATSAPP OTOMATIS KE PASANGAN (HANYA LEWAT TOMBOL CHAT DI CELENGAN)
+// WHATSAPP DENGAN PILIHAN APLIKASI (WA BIASA / WA BUSINESS / APP CHOOSER)
 function openWhatsApp(rawPhone, msg) {
   const phone = normalizePhone(rawPhone);
-  const url = phone
-    ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
-    : `https://wa.me/?text=${encodeURIComponent(msg)}`;
-  window.open(url, '_blank');
+  pendingWaData = { phone, msg };
+
+  const partner = getPartnerInfo();
+  const descEl = document.getElementById('wa-modal-desc');
+  if (descEl) {
+    descEl.textContent = `Tujuan: ${partner.partnerName} (${phone || 'Pilih Kontak'})`;
+  }
+  document.getElementById('modal-wa-app').classList.remove('hidden');
+}
+
+function launchWhatsApp(mode) {
+  const { phone, msg } = pendingWaData;
+  const encodedText = encodeURIComponent(msg);
+  const query = phone ? `phone=${phone}&text=${encodedText}` : `text=${encodedText}`;
+  const isAndroid = /Android/i.test(navigator.userAgent);
+
+  closeModal('modal-wa-app');
+
+  if (mode === 'copy') {
+    navigator.clipboard.writeText(msg).then(() => {
+      showToast('Teks pesan disalin, silakan tempel di WA');
+    }).catch(() => {
+      showToast('Gagal menyalin teks');
+    });
+    return;
+  }
+
+  if (mode === 'business') {
+    if (isAndroid) {
+      window.location.href = `intent://send?${query}#Intent;scheme=whatsapp;package=com.whatsapp.w4b;end`;
+    } else {
+      window.open(`https://api.whatsapp.com/send?${query}`, '_blank');
+    }
+    return;
+  }
+
+  if (mode === 'standard') {
+    if (isAndroid) {
+      window.location.href = `intent://send?${query}#Intent;scheme=whatsapp;package=com.whatsapp;end`;
+    } else {
+      window.location.href = `whatsapp://send?${query}`;
+    }
+    return;
+  }
+
+  if (isAndroid) {
+    window.location.href = `intent://send?${query}#Intent;scheme=whatsapp;end`;
+  } else {
+    window.href = `whatsapp://send?${query}`;
+  }
 }
 
 function shareWhatsAppGoal(goalId) {
