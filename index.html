@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="stylesheet" href="style.css?v=9" />
 </head>
 <body>
 
@@ -17,12 +17,12 @@
     <span id="loading-text">Menyinkronkan data...</span>
   </div>
 
-  <!-- LOCK SCREEN (DUAL PIN: 1404 & 2811) -->
-  <div id="lock-screen" class="lock-screen">
+  <!-- LOCK SCREEN (DUAL PIN) -->
+  <div id="lock-screen" class="lock-screen hidden">
     <div class="lock-card">
       <div class="couple-avatars lock-avatars">
-        <img src="images/1.jpeg" alt="User 1" onerror="this.src='https://ui-avatars.com/api/?name=Iqra&background=6366f1&color=fff'">
-        <img src="images/2.jpeg" alt="User 2" onerror="this.src='https://ui-avatars.com/api/?name=Dila&background=ec4899&color=fff'">
+        <img src="images/1.jpeg" alt="User 1" onerror="this.src='https://ui-avatars.com/api/?name=A1&background=6366f1&color=fff'">
+        <img src="images/2.jpeg" alt="User 2" onerror="this.src='https://ui-avatars.com/api/?name=A2&background=ec4899&color=fff'">
       </div>
       <h2>Tabungan Kita</h2>
       <p id="lock-subtitle">Masukkan PIN pribadimu untuk masuk</p>
@@ -52,12 +52,12 @@
     <header class="app-header">
       <div class="header-left">
         <div class="couple-avatars">
-          <img id="avatar-1" src="images/1.jpeg" alt="Foto 1" onerror="this.src='https://ui-avatars.com/api/?name=Iqra&background=6366f1&color=fff'">
-          <img id="avatar-2" src="images/2.jpeg" alt="Foto 2" onerror="this.src='https://ui-avatars.com/api/?name=Dila&background=ec4899&color=fff'">
+          <img id="avatar-1" src="images/1.jpeg" alt="Foto 1" onerror="this.src='https://ui-avatars.com/api/?name=A1&background=6366f1&color=fff'">
+          <img id="avatar-2" src="images/2.jpeg" alt="Foto 2" onerror="this.src='https://ui-avatars.com/api/?name=A2&background=ec4899&color=fff'">
         </div>
         <div>
-          <span class="greeting-sub" id="active-user-badge">Login sebagai: Iqra</span>
-          <h1 id="couple-title">Iqra &amp; Dila</h1>
+          <span class="greeting-sub" id="active-user-badge">Akun: Nama</span>
+          <h1 id="couple-title">Nama &amp; Nama</h1>
         </div>
       </div>
       <div class="header-actions">
@@ -97,7 +97,7 @@
         <div class="hero-card">
           <div class="hero-top">
             <span class="hero-label">Total Tabungan Terkumpul</span>
-            <span class="streak-badge" id="streak-badge">🔥 0 Hari Streak</span>
+            <span class="streak-badge" id="streak-badge">0 Hari Streak</span>
           </div>
           <div class="hero-amount money-value" id="total-balance">Rp 0</div>
           <div class="hero-progress-wrap" id="hero-progress-wrap">
@@ -113,18 +113,18 @@
           <!-- KONTRIBUSI BERDUA -->
           <div class="contribution-box">
             <div class="contrib-item">
-              <img src="images/1.jpeg" alt="P1" onerror="this.src='https://ui-avatars.com/api/?name=Iqra&background=6366f1&color=fff'">
+              <img src="images/1.jpeg" alt="P1" onerror="this.src='https://ui-avatars.com/api/?name=A1&background=6366f1&color=fff'">
               <div class="contrib-info">
-                <span class="contrib-name" id="name-p1-card">Iqra</span>
+                <span class="contrib-name" id="name-p1-card">Nama</span>
                 <strong class="contrib-val money-value" id="contrib-p1">Rp 0</strong>
               </div>
               <span class="contrib-pct" id="pct-p1">0%</span>
             </div>
             <div class="contrib-divider"></div>
             <div class="contrib-item">
-              <img src="images/2.jpeg" alt="P2" onerror="this.src='https://ui-avatars.com/api/?name=Dila&background=ec4899&color=fff'">
+              <img src="images/2.jpeg" alt="P2" onerror="this.src='https://ui-avatars.com/api/?name=A2&background=ec4899&color=fff'">
               <div class="contrib-info">
-                <span class="contrib-name" id="name-p2-card">Dila</span>
+                <span class="contrib-name" id="name-p2-card">Nama</span>
                 <strong class="contrib-val money-value" id="contrib-p2">Rp 0</strong>
               </div>
               <span class="contrib-pct" id="pct-p2">0%</span>
@@ -135,15 +135,21 @@
         <!-- QUICK ACTIONS (3 TOMBOL UTAMA) -->
         <div class="quick-actions">
           <button class="qa-btn primary" onclick="openTxModal('deposit')">
-            <span class="qa-icon">+</span>
+            <div class="qa-icon-box">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            </div>
             <span>Setor</span>
           </button>
-          <button class="qa-btn secondary" onclick="openTxModal('jajan')">
-            <span class="qa-icon">🍔</span>
+          <button class="qa-btn secondary jajan-card" onclick="openTxModal('jajan')">
+            <div class="qa-icon-box">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"></path><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path><line x1="6" y1="1" x2="6" y2="4"></line><line x1="10" y1="1" x2="10" y2="4"></line><line x1="14" y1="1" x2="14" y2="4"></line></svg>
+            </div>
             <span>Jajan / Tarik</span>
           </button>
           <button class="qa-btn secondary" onclick="openGoalModal()">
-            <span class="qa-icon">🎯</span>
+            <div class="qa-icon-box">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
+            </div>
             <span>Celengan</span>
           </button>
         </div>
@@ -188,7 +194,7 @@
       <section id="view-history" class="view">
         <div class="section-header">
           <h2>Riwayat Mutasi</h2>
-          <button class="btn-sm-outline" onclick="exportCSV()">📥 Export CSV</button>
+          <button class="btn-sm-outline" onclick="exportCSV()">Export CSV</button>
         </div>
 
         <!-- FILTER RIWAYAT -->
@@ -198,9 +204,9 @@
           </select>
           <select id="filter-person" onchange="renderHistory()">
             <option value="all">Semua Aktivitas</option>
-            <option value="p1" id="opt-p1">Iqra</option>
-            <option value="p2" id="opt-p2">Dila</option>
-            <option value="both">🍔 Jajan Berdua</option>
+            <option value="p1" id="opt-p1">Nama</option>
+            <option value="p2" id="opt-p2">Nama</option>
+            <option value="both">Jajan Berdua</option>
           </select>
         </div>
 
@@ -210,31 +216,31 @@
         <div class="settings-card">
           <h3>Pengaturan Akun &amp; PIN Berdua</h3>
           <div class="form-group">
-            <label>Nama </label>
-            <input type="text" id="set-name1" placeholder="Iqra">
+            <label>Nama Anggota 1 (images/1.jpeg)</label>
+            <input type="text" id="set-name1" placeholder="Nama">
           </div>
           <div class="form-group">
-            <label>Nomor WhatsApp </label>
-            <input type="tel" id="set-wa1" placeholder="08224811">
+            <label>Nomor WhatsApp Anggota 1</label>
+            <input type="tel" id="set-wa1" placeholder="08123456789">
           </div>
           <div class="form-group">
-            <label>PIN  (4 Digit)</label>
-            <input type="text" id="set-pin1" maxlength="4" inputmode="numeric" placeholder="1404">
+            <label>PIN Anggota 1 (4 Digit, opsional)</label>
+            <input type="text" id="set-pin1" maxlength="4" inputmode="numeric" placeholder="Contoh: 1404">
           </div>
 
           <hr style="border:none; border-top:1px dashed var(--border); margin:16px 0;">
 
           <div class="form-group">
-            <label>Nama  </label>
-            <input type="text" id="set-name2" placeholder="Dila">
+            <label>Nama Anggota 2 (images/2.jpeg)</label>
+            <input type="text" id="set-name2" placeholder="Nama">
           </div>
           <div class="form-group">
-            <label>Nomor WhatsApp </label>
-            <input type="tel" id="set-wa2" placeholder="123456789">
+            <label>Nomor WhatsApp Anggota 2</label>
+            <input type="tel" id="set-wa2" placeholder="08123456789">
           </div>
           <div class="form-group">
-            <label>PIN  (4 Digit)</label>
-            <input type="text" id="set-pin2" maxlength="4" inputmode="numeric" placeholder="2811">
+            <label>PIN Anggota 2 (4 Digit, opsional)</label>
+            <input type="text" id="set-pin2" maxlength="4" inputmode="numeric" placeholder="Contoh: 2811">
           </div>
 
           <button class="btn-full-primary" onclick="saveSettings()">Simpan ke Spreadsheet</button>
@@ -277,7 +283,7 @@
 
       <div class="tx-type-switch three-cols">
         <button id="tab-deposit" class="active" onclick="setTxType('deposit')">+ Setor</button>
-        <button id="tab-jajan" onclick="setTxType('jajan')">🍔 Jajan Berdua</button>
+        <button id="tab-jajan" onclick="setTxType('jajan')">Jajan Berdua</button>
         <button id="tab-withdraw" onclick="setTxType('withdraw')">− Tarik Pribadi</button>
       </div>
 
@@ -288,15 +294,15 @@
           <label class="person-option">
             <input type="radio" name="tx-person" value="p1" checked>
             <div class="person-card">
-              <img src="images/1.jpeg" alt="1" onerror="this.src='https://ui-avatars.com/api/?name=Iqra&background=6366f1&color=fff'">
-              <span id="radio-p1-name">Iqra</span>
+              <img src="images/1.jpeg" alt="1" onerror="this.src='https://ui-avatars.com/api/?name=A1&background=6366f1&color=fff'">
+              <span id="radio-p1-name">Nama</span>
             </div>
           </label>
           <label class="person-option">
             <input type="radio" name="tx-person" value="p2">
             <div class="person-card">
-              <img src="images/2.jpeg" alt="2" onerror="this.src='https://ui-avatars.com/api/?name=Dila&background=ec4899&color=fff'">
-              <span id="radio-p2-name">Dila</span>
+              <img src="images/2.jpeg" alt="2" onerror="this.src='https://ui-avatars.com/api/?name=A2&background=ec4899&color=fff'">
+              <span id="radio-p2-name">Nama</span>
             </div>
           </label>
         </div>
@@ -304,7 +310,6 @@
 
       <!-- INFO JAJAN BERDUA -->
       <div id="jajan-info-banner" class="jajan-banner hidden">
-        <span>🍔</span>
         <div>
           <strong>Pengeluaran Jajan Berdua</strong>
           <p>Dana otomatis memotong saldo berdua secara adil (50:50).</p>
@@ -356,10 +361,6 @@
         <input type="text" id="goal-title" placeholder="Contoh: Liburan Akhir Tahun">
       </div>
       <div class="form-group">
-        <label>Ikon Emoji</label>
-        <input type="text" id="goal-icon" value="✈️" maxlength="2">
-      </div>
-      <div class="form-group">
         <label>Target Nominal (Rp)</label>
         <input type="number" id="goal-target" placeholder="2000000">
       </div>
@@ -372,7 +373,7 @@
       </div>
       <div class="form-group">
         <label>Dana Disimpan Di (Rekening/E-Wallet)</label>
-        <input type="text" id="goal-holder" placeholder="Contoh: SeaBank Iqra / DANA Dila">
+        <input type="text" id="goal-holder" placeholder="Contoh: SeaBank / DANA">
       </div>
       <button class="btn-full-primary" onclick="submitGoal()">Buat Celengan</button>
     </div>
@@ -387,7 +388,7 @@
       </div>
       <div class="form-group">
         <label>Nama Barang / Tujuan</label>
-        <input type="text" id="wish-title" placeholder="Contoh: Kamera Instax / Makan Malam">
+        <input type="text" id="wish-title" placeholder="Contoh: Kamera / Makan Malam">
       </div>
       <div class="form-group">
         <label>Estimasi Harga (Rp)</label>
@@ -401,8 +402,41 @@
     </div>
   </div>
 
-<!-- TOAST NOTIFICATION -->
+  <!-- MODAL: PILIH APLIKASI WHATSAPP -->
+  <div id="modal-wa-app" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>Pilih Aplikasi WhatsApp</h3>
+        <button class="close-btn" onclick="closeModal('modal-wa-app')">&times;</button>
+      </div>
+      <p class="section-desc" id="wa-modal-desc">Pilih aplikasi yang ingin digunakan untuk mengirim pesan:</p>
+
+      <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px;">
+        <button class="action-pill chat" style="height: 48px; font-size: 13px; justify-content: flex-start; padding: 0 16px;" onclick="launchWhatsApp('chooser')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+          <span>Pilih Aplikasi di HP (WhatsApp / WA Business)</span>
+        </button>
+
+        <button class="action-pill setor" style="height: 48px; font-size: 13px; justify-content: flex-start; padding: 0 16px;" onclick="launchWhatsApp('standard')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+          <span>Buka WhatsApp Standar</span>
+        </button>
+
+        <button class="btn-sm-outline" style="height: 46px; font-size: 13px; display: flex; align-items: center; gap: 10px; padding: 0 16px;" onclick="launchWhatsApp('business')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
+          <span>Buka WhatsApp Business</span>
+        </button>
+
+        <button class="btn-sm-outline" style="height: 44px; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 8px;" onclick="launchWhatsApp('copy')">
+          <span>Salin Teks Pesan Saja</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
   <div id="toast" class="toast hidden"></div>
-  <script src="app.js?v=8"></script>
+
+  <script src="app.js?v=9"></script>
 </body>
 </html>
