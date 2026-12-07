@@ -1,14 +1,14 @@
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbwznh7vu8FHOSRfmY05dfbKNzkqg_3PwtbLuo8hJSbfxvDvgd_o-0lq6VOAKXKDeHxqMw/exec';
-const LOCAL_PREFS_KEY = 'kitanabung_local_prefs_v2';
+const LOCAL_PREFS_KEY = 'kitanabung_local_prefs_v3';
 
 let state = {
   settings: {
     name1: 'Nama',
     wa1: '08123456789',
-    pin1: '1404',   
+    pin1: '',
     name2: 'Nama',
     wa2: '08123456789',
-    pin2: '2811'
+    pin2: ''
   },
   goals: [],
   transactions: [],
@@ -16,10 +16,11 @@ let state = {
 };
 
 let localPrefs = loadLocalPrefs();
-let currentUser = null; // 'p1' (PIN 1404) atau 'p2' (PIN 2811)
+let currentUser = null; // 'p1' atau 'p2'
 let currentTxType = 'deposit';
 let currentAmountStr = '';
 let enteredPin = '';
+let isSettingsLoaded = false;
 
 function loadLocalPrefs() {
   try {
@@ -59,28 +60,36 @@ function showToast(msg) {
   setTimeout(() => toast.classList.add('hidden'), 2600);
 }
 
-// IDENTITAS & PASANGAN OTOMATIS BERDASARKAN PIN
+// IDENTITAS & PASANGAN SESUAI DATA YANG DIINPUTKAN DI SETTINGS / SHEET
 function getPartnerInfo() {
+  const n1 = state.settings.name1 || 'Nama';
+  const n2 = state.settings.name2 || 'Nama';
+  const w1 = state.settings.wa1 || '08123456789';
+  const w2 = state.settings.wa2 || '08123456789';
+
   if (currentUser === 'p2') {
     return {
       meKey: 'p2',
-      meName: state.settings.name2,
-      partnerName: state.settings.name1,
-      partnerWa: state.settings.wa1
+      meName: n2,
+      partnerName: n1,
+      partnerWa: w1
     };
   }
   return {
     meKey: 'p1',
-    meName: state.settings.name1,
-    partnerName: state.settings.name2,
-    partnerWa: state.settings.wa2
+    meName: n1,
+    partnerName: n2,
+    partnerWa: w2
   };
 }
 
 // INIT
 document.addEventListener('DOMContentLoaded', async () => {
+  // Sembunyikan lock screen dulu sambil mengecek apakah PIN sudah disetting di Sheet
+  document.getElementById('lock-screen').classList.add('hidden');
   applyTheme();
   applyPrivacy();
+  syncSettingsUI();
   renderAll();
   await fetchCloudData(false);
 });
@@ -92,12 +101,16 @@ async function fetchCloudData(showSuccessToast = false) {
     const res = await fetch(`${GAS_URL}?t=${Date.now()}`);
     const data = await res.json();
     if (data.status === 'ok') {
+      const s = data.settings || {};
       state.settings = {
-        ...state.settings,
-        ...(data.settings || {}),
-        pin1: String((data.settings && data.settings.pin1) || '1404'),
-        pin2: String((data.settings && data.settings.pin2) || '2811')
+        name1: String(s.name1 || '').trim() || 'Nama',
+        wa1: String(s.wa1 || '').trim() || '08123456789',
+        pin1: String(s.pin1 || '').trim(),
+        name2: String(s.name2 || '').trim() || 'Nama',
+        wa2: String(s.wa2 || '').trim() || '08123456789',
+        pin2: String(s.pin2 || '').trim()
       };
+
       state.goals = (data.goals || []).map(g => ({
         ...g,
         target: Number(g.target || 0)
@@ -112,8 +125,11 @@ async function fetchCloudData(showSuccessToast = false) {
         price: Number(w.price || 0)
       }));
 
+      isSettingsLoaded = true;
       syncSettingsUI();
+      checkPinRequirement();
       renderAll();
+
       if (showSuccessToast) showToast('Data tersinkron dari Spreadsheet');
     } else {
       showToast('Gagal memuat: ' + (data.message || 'Error'));
@@ -123,6 +139,24 @@ async function fetchCloudData(showSuccessToast = false) {
     showToast('Gagal terhubung ke Spreadsheet. Cek koneksi internet.');
   } finally {
     setLoading(false);
+  }
+}
+
+function checkPinRequirement() {
+  const hasPin1 = /^\d{4}$/.test(state.settings.pin1);
+  const hasPin2 = /^\d{4}$/.test(state.settings.pin2);
+
+  // Jika belum ada PIN yang disetting di apk/sheet, langsung masuk tanpa lock screen
+  if (!hasPin1 && !hasPin2) {
+    if (!currentUser) currentUser = 'p1';
+    document.getElementById('lock-screen').classList.add('hidden');
+    return;
+  }
+
+  // Jika PIN sudah disetting dan user belum login, tampilkan lock screen
+  if (!currentUser) {
+    document.getElementById('lock-subtitle').textContent = 'Masukkan PIN pribadimu untuk masuk';
+    document.getElementById('lock-screen').classList.remove('hidden');
   }
 }
 
@@ -145,24 +179,28 @@ async function postCloudAction(payload, loadingMsg = 'Menyimpan...') {
   }
 }
 
-// DUAL PIN LOCK (1404 = ANGGOTA 1, 2811 = ANGGOTA 2)
+// DUAL PIN LOCK (SESUAI YANG DIINPUTKAN DI SETTINGS & SHEET)
 function enterPin(digit) {
+  if (!isSettingsLoaded) {
+    showToast('Tunggu sebentar, sedang memuat pengaturan...');
+    return;
+  }
   if (enteredPin.length >= 4) return;
   enteredPin += digit;
   updatePinDots();
 
   if (enteredPin.length === 4) {
-    const p1 = String(state.settings.pin1 || '1404');
-    const p2 = String(state.settings.pin2 || '2811');
+    const p1 = state.settings.pin1;
+    const p2 = state.settings.pin2;
 
-    if (enteredPin === p1) {
+    if (p1 && enteredPin === p1) {
       currentUser = 'p1';
       unlockSuccess();
-    } else if (enteredPin === p2) {
+    } else if (p2 && enteredPin === p2) {
       currentUser = 'p2';
       unlockSuccess();
     } else {
-      document.getElementById('lock-subtitle').textContent = 'PIN salah! Gunakan PIN anggota 1 atau 2';
+      document.getElementById('lock-subtitle').textContent = 'PIN salah, coba lagi!';
       setTimeout(() => {
         enteredPin = '';
         updatePinDots();
@@ -182,6 +220,12 @@ function unlockSuccess() {
 }
 
 function lockApp() {
+  const hasPin = /^\d{4}$/.test(state.settings.pin1) || /^\d{4}$/.test(state.settings.pin2);
+  if (!hasPin) {
+    showToast('Atur PIN 4 digit dulu di menu Riwayat > Pengaturan');
+    switchTab('history');
+    return;
+  }
   currentUser = null;
   enteredPin = '';
   updatePinDots();
@@ -278,7 +322,8 @@ function calculateStreak() {
 
 // RENDERING
 function renderAll() {
-  const { name1, name2 } = state.settings;
+  const name1 = state.settings.name1 || 'Nama';
+  const name2 = state.settings.name2 || 'Nama';
   const info = getPartnerInfo();
 
   document.getElementById('active-user-badge').textContent = `Akun: ${info.meName}`;
@@ -347,6 +392,8 @@ function renderGoals() {
   const homeSection = document.getElementById('home-goals-section');
   const homeList = document.getElementById('home-goals-list');
   const allList = document.getElementById('all-goals-list');
+  const name1 = state.settings.name1 || 'Nama';
+  const name2 = state.settings.name2 || 'Nama';
 
   if (!state.goals.length) {
     homeSection.classList.add('hidden');
@@ -371,12 +418,12 @@ function renderGoals() {
 
     const splitHtml = g.split === 'split'
       ? `<div class="split-info">
-           <span>${state.settings.name1}: <strong class="money-value">${formatRp(stats.p1)}</strong> / ${formatRp(halfTarget)}</span>
-           <span>${state.settings.name2}: <strong class="money-value">${formatRp(stats.p2)}</strong> / ${formatRp(halfTarget)}</span>
+           <span>${name1}: <strong class="money-value">${formatRp(stats.p1)}</strong> / ${formatRp(halfTarget)}</span>
+           <span>${name2}: <strong class="money-value">${formatRp(stats.p2)}</strong> / ${formatRp(halfTarget)}</span>
          </div>`
       : `<div class="split-info">
-           <span>${state.settings.name1}: <strong class="money-value">${formatRp(stats.p1)}</strong></span>
-           <span>${state.settings.name2}: <strong class="money-value">${formatRp(stats.p2)}</strong></span>
+           <span>${name1}: <strong class="money-value">${formatRp(stats.p1)}</strong></span>
+           <span>${name2}: <strong class="money-value">${formatRp(stats.p2)}</strong></span>
          </div>`;
 
     const cardHtml = `
@@ -457,7 +504,7 @@ function buildTxItemHTML(t) {
     actorLabel = 'Jajan Berdua';
   } else {
     const isP1 = t.person === 'p1';
-    const personName = isP1 ? state.settings.name1 : state.settings.name2;
+    const personName = isP1 ? (state.settings.name1 || 'Nama') : (state.settings.name2 || 'Nama');
     const avatarSrc = isP1 ? 'images/1.jpeg' : 'images/2.jpeg';
     const fallback = `https://ui-avatars.com/api/?name=${encodeURIComponent(personName)}&background=${isP1 ? '6366f1' : 'ec4899'}&color=fff`;
     avatarHtml = `<img class="tx-avatar" src="${avatarSrc}" alt="${personName}" onerror="this.src='${fallback}'">`;
@@ -625,27 +672,10 @@ async function submitTransaction() {
   closeModal('modal-tx');
   renderAll();
 
-  const partner = getPartnerInfo();
-
   if (currentTxType === 'deposit') {
-    const g = state.goals.find(x => String(x.id) === String(goalId));
-    const goalTitle = g ? g.title : 'Tabungan Umum';
-    if (confirm(`Setoran ${formatRp(amount)} tersimpan! Mau kirim chat ke ${partner.partnerName}?`)) {
-      const msg = `Halo ${partner.partnerName}, ${partner.meName} baru saja setor *${formatRp(amount)}* ke *${goalTitle}*.` +
-        (note ? `\nCatatan: ${note}` : '') + `\n\nSemangat nabung bareng.`;
-      openWhatsApp(partner.partnerWa, msg);
-    } else {
-      showToast('Setoran tersimpan');
-    }
+    showToast('Setoran tersimpan');
   } else if (currentTxType === 'jajan') {
-    if (confirm(`Jajan berdua ${formatRp(amount)} tercatat! Mau kirim chat ke ${partner.partnerName}?`)) {
-      const msg = `Halo ${partner.partnerName}, catatan *Jajan Berdua* hari ini:\n` +
-        `- Jajan: *${note}*\n` +
-        `- Total: *${formatRp(amount)}* (masing-masing ${formatRp(amount / 2)})\n\nSudah otomatis dipotong dari tabungan.`;
-      openWhatsApp(partner.partnerWa, msg);
-    } else {
-      showToast('Pengeluaran jajan berdua tercatat');
-    }
+    showToast('Pengeluaran jajan berdua tercatat');
   } else {
     showToast('Penarikan pribadi dicatat');
   }
@@ -770,7 +800,7 @@ async function deleteWish(id) {
   renderWishlist();
 }
 
-// WHATSAPP OTOMATIS KE PASANGAN (TANPA EMOTICON)
+// WHATSAPP OTOMATIS KE PASANGAN (HANYA LEWAT TOMBOL CHAT DI CELENGAN)
 function openWhatsApp(rawPhone, msg) {
   const phone = normalizePhone(rawPhone);
   const url = phone
@@ -786,11 +816,13 @@ function shareWhatsAppGoal(goalId) {
   const sisa = Math.max(0, g.target - stats.total);
   const pct = Math.min(100, Math.max(0, Math.round((stats.total / g.target) * 100)));
   const partner = getPartnerInfo();
+  const n1 = state.settings.name1 || 'Nama';
+  const n2 = state.settings.name2 || 'Nama';
 
   const msg = `Halo ${partner.partnerName}, update celengan *${g.title}* kita:\n` +
     `- Terkumpul: *${formatRp(stats.total)}* (${pct}%)\n` +
-    `- ${state.settings.name1}: ${formatRp(stats.p1)}\n` +
-    `- ${state.settings.name2}: ${formatRp(stats.p2)}\n` +
+    `- ${n1}: ${formatRp(stats.p1)}\n` +
+    `- ${n2}: ${formatRp(stats.p2)}\n` +
     `- Kurang *${formatRp(sisa)}* lagi menuju target.\n\nSemangat nabung bareng.`;
 
   openWhatsApp(partner.partnerWa, msg);
@@ -800,22 +832,26 @@ function shareWhatsAppGoal(goalId) {
 function syncSettingsUI() {
   document.getElementById('set-name1').value = state.settings.name1 || 'Nama';
   document.getElementById('set-wa1').value = state.settings.wa1 || '08123456789';
-  document.getElementById('set-pin1').value = state.settings.pin1 || '1404';
+  document.getElementById('set-pin1').value = state.settings.pin1 || '';
   document.getElementById('set-name2').value = state.settings.name2 || 'Nama';
   document.getElementById('set-wa2').value = state.settings.wa2 || '08123456789';
-  document.getElementById('set-pin2').value = state.settings.pin2 || '2811';
+  document.getElementById('set-pin2').value = state.settings.pin2 || '';
 }
 
 async function saveSettings() {
   const name1 = document.getElementById('set-name1').value.trim() || 'Nama';
-  const wa1 = document.getElementById('set-wa1').value.trim();
-  const pin1 = document.getElementById('set-pin1').value.trim() || '1404';
+  const wa1 = document.getElementById('set-wa1').value.trim() || '08123456789';
+  const pin1 = document.getElementById('set-pin1').value.trim();
   const name2 = document.getElementById('set-name2').value.trim() || 'Nama';
-  const wa2 = document.getElementById('set-wa2').value.trim();
-  const pin2 = document.getElementById('set-pin2').value.trim() || '2811';
+  const wa2 = document.getElementById('set-wa2').value.trim() || '08123456789';
+  const pin2 = document.getElementById('set-pin2').value.trim();
 
-  if (!/^\d{4}$/.test(pin1) || !/^\d{4}$/.test(pin2) || pin1 === pin2) {
-    showToast('PIN harus 4 digit angka dan tidak boleh sama');
+  if ((pin1 && !/^\d{4}$/.test(pin1)) || (pin2 && !/^\d{4}$/.test(pin2))) {
+    showToast('PIN harus 4 digit angka (atau kosongkan)');
+    return;
+  }
+  if (pin1 && pin2 && pin1 === pin2) {
+    showToast('PIN Anggota 1 dan Anggota 2 tidak boleh sama');
     return;
   }
 
@@ -824,18 +860,21 @@ async function saveSettings() {
   if (!ok) return;
 
   state.settings = newSettings;
+  checkPinRequirement();
   renderAll();
-  showToast('Pengaturan & PIN tersimpan');
+  showToast('Pengaturan & PIN tersimpan ke Spreadsheet');
 }
 
 function exportCSV() {
   let csv = 'Tanggal,Tabungan,Pelaku,Jenis,Nominal,Catatan\n';
+  const n1 = state.settings.name1 || 'Nama';
+  const n2 = state.settings.name2 || 'Nama';
   state.transactions.forEach(t => {
     const g = state.goals.find(x => String(x.id) === String(t.goalId));
     const goalLabel = g ? g.title : 'Tabungan Umum';
     const person = t.type === 'jajan' || t.person === 'both'
       ? 'Jajan Berdua'
-      : (t.person === 'p1' ? state.settings.name1 : state.settings.name2);
+      : (t.person === 'p1' ? n1 : n2);
     const type = t.type === 'deposit' ? 'Setor' : (t.type === 'jajan' ? 'Jajan Berdua' : 'Tarik Pribadi');
     csv += `"${String(t.date).slice(0,10)}","${goalLabel}","${person}","${type}",${t.amount},"${(t.note || '').replace(/"/g, '""')}"\n`;
   });
