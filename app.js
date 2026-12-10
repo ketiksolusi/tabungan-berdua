@@ -185,7 +185,7 @@ async function postCloudAction(payload, loadingMsg = 'Menyimpan...') {
   }
 }
 
-// DUAL PIN LOCK (SESUAI YANG DIINPUTKAN DI SETTINGS & SHEET)
+// DUAL PIN LOCK
 function enterPin(digit) {
   if (!isSettingsLoaded) {
     showToast('Tunggu sebentar, sedang memuat pengaturan...');
@@ -518,7 +518,6 @@ function buildTxItemHTML(t) {
     actorLabel = personName;
   }
 
-  // Jika sudah > 3 hari, tampilkan ikon gembok (tidak bisa dihapus dari web)
   const actionBtnHtml = locked
     ? `<button class="btn-tx-del" style="opacity: 0.45;" onclick="showToast('Transaksi > 3 hari terkunci. Hapus lewat Spreadsheet.')" title="Terkunci (> 3 hari)">
          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
@@ -551,20 +550,20 @@ function renderWishlist() {
     return;
   }
 
-  const sortedWish = [...state.wishlist].sort((a, b) => Number(a.done) - Number(b.done));
+  const activeItems = state.wishlist.filter(w => !w.done);
+  const doneItems = state.wishlist.filter(w => w.done);
 
-  box.innerHTML = sortedWish.map(w => `
-    <div class="wish-card ${w.done ? 'fulfilled' : ''}">
+  const buildActiveCard = (w) => `
+    <div class="wish-card">
       <div class="wish-top">
         <div>
           <div class="goal-title">${w.title}</div>
           <div class="tx-sub money-value">Estimasi: ${formatRp(w.price)}${w.note ? ' • ' + w.note : ''}</div>
         </div>
-        ${w.done ? '<span class="wish-done-badge">Terpenuhi</span>' : ''}
       </div>
 
       <div class="wish-footer-actions">
-        <button class="wish-btn-done ${w.done ? 'active' : ''}" onclick="toggleWishDone('${w.id}')">
+        <button class="wish-btn-done" onclick="confirmWishDone('${w.id}')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
           Terpenuhi
         </button>
@@ -580,7 +579,40 @@ function renderWishlist() {
         </button>
       </div>
     </div>
-  `).join('');
+  `;
+
+  const buildDoneCard = (w) => `
+    <div class="wish-card fulfilled">
+      <div class="wish-top">
+        <div>
+          <div class="goal-title">${w.title}</div>
+          <div class="tx-sub money-value">Estimasi: ${formatRp(w.price)}${w.note ? ' • ' + w.note : ''}</div>
+        </div>
+        <span class="wish-done-badge">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+          Terpenuhi
+        </span>
+      </div>
+      <div class="wish-footer-locked">
+        <span class="wish-locked-label">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          Impian tercapai &amp; dikunci
+        </span>
+        <button class="wish-icon-btn del" style="width: 34px; height: 34px;" onclick="deleteWish('${w.id}')" title="Hapus Riwayat Wishlist">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+        </button>
+      </div>
+    </div>
+  `;
+
+  let html = activeItems.map(buildActiveCard).join('');
+
+  if (doneItems.length) {
+    html += `<div class="wish-section-divider">Sudah Terpenuhi (${doneItems.length})</div>`;
+    html += doneItems.map(buildDoneCard).join('');
+  }
+
+  box.innerHTML = html;
 }
 
 function populateGoalSelects() {
@@ -792,6 +824,10 @@ function openWishModal() {
 function openEditWishModal(id) {
   const wish = state.wishlist.find(w => String(w.id) === String(id));
   if (!wish) return;
+  if (wish.done) {
+    showToast('Wishlist yang sudah terpenuhi terkunci permanen');
+    return;
+  }
 
   document.getElementById('modal-wish-title').textContent = 'Edit Wishlist';
   document.getElementById('btn-submit-wish').textContent = 'Simpan Perubahan';
@@ -815,12 +851,18 @@ async function submitWish() {
 
   if (editId) {
     const existing = state.wishlist.find(w => String(w.id) === editId);
+    if (existing && existing.done) {
+      showToast('Wishlist sudah terpenuhi dan terkunci permanen');
+      closeModal('modal-wish');
+      return;
+    }
+
     const updatedWish = {
       id: editId,
       title,
       price,
       note,
-      done: existing ? !!existing.done : false
+      done: false
     };
     const ok = await postCloudAction({ action: 'update_wish', data: updatedWish }, 'Memperbarui wishlist...');
     if (!ok) return;
@@ -846,22 +888,32 @@ async function submitWish() {
   showToast('Wishlist ditambahkan');
 }
 
-async function toggleWishDone(id) {
+async function confirmWishDone(id) {
   const wish = state.wishlist.find(w => String(w.id) === String(id));
-  if (!wish) return;
+  if (!wish || wish.done) return;
 
-  const updated = { ...wish, done: !wish.done };
-  const ok = await postCloudAction({ action: 'update_wish', data: updated }, 'Memperbarui status...');
+  const yakin = confirm(
+    `Apakah kamu yakin wishlist "${wish.title}" sudah terpenuhi?\n\n` +
+    `Setelah dikonfirmasi, item ini akan dipindahkan ke daftar bawah dan dikunci permanen (tidak bisa dibatalkan atau diedit lagi).`
+  );
+  if (!yakin) return;
+
+  const updated = { ...wish, done: true };
+  const ok = await postCloudAction({ action: 'update_wish', data: updated }, 'Mengonfirmasi terpenuhi...');
   if (!ok) return;
 
-  wish.done = updated.done;
+  wish.done = true;
   renderWishlist();
-  showToast(wish.done ? 'Wishlist ditandai terpenuhi' : 'Status terpenuhi dibatalkan');
+  showToast('Selamat! Wishlist ditandai terpenuhi & dikunci');
 }
 
 async function convertWishToGoal(id) {
   const wish = state.wishlist.find(w => String(w.id) === String(id));
   if (!wish) return;
+  if (wish.done) {
+    showToast('Wishlist sudah terpenuhi');
+    return;
+  }
 
   const newGoal = {
     id: 'g_' + Date.now(),
