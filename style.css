@@ -753,6 +753,26 @@ body.privacy-masked .money-value {
   gap: 12px;
 }
 
+.wish-section-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 4px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.wish-section-divider::before,
+.wish-section-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
 .wish-card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -765,6 +785,7 @@ body.privacy-masked .money-value {
 .wish-card.fulfilled {
   border-color: rgba(16, 185, 129, 0.35);
   background: linear-gradient(180deg, rgba(16, 185, 129, 0.05) 0%, var(--surface) 100%);
+  opacity: 0.88;
 }
 
 .wish-top {
@@ -780,6 +801,9 @@ body.privacy-masked .money-value {
 }
 
 .wish-done-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 10px;
   font-weight: 700;
   padding: 4px 10px;
@@ -802,6 +826,29 @@ body.privacy-masked .money-value {
   border-top: 1px solid var(--border);
 }
 
+.wish-footer-locked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.wish-locked-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #059669;
+}
+
+[data-theme="dark"] .wish-locked-label {
+  color: #34d399;
+}
+
 .wish-btn-done {
   height: 40px;
   border-radius: 12px;
@@ -816,14 +863,7 @@ body.privacy-masked .money-value {
   gap: 5px;
 }
 
-.wish-btn-done.active {
-  background: var(--success);
-  color: #ffffff;
-  border-color: var(--success);
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.28);
-}
-
-[data-theme="dark"] .wish-btn-done:not(.active) {
+[data-theme="dark"] .wish-btn-done {
   color: #34d399;
 }
 
