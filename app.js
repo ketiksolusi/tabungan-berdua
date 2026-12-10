@@ -1,13 +1,14 @@
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbwznh7vu8FHOSRfmY05dfbKNzkqg_3PwtbLuo8hJSbfxvDvgd_o-0lq6VOAKXKDeHxqMw/exec';
 const LOCAL_PREFS_KEY = 'kitanabung_local_prefs_v3';
+const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
 
 let state = {
   settings: {
-    name1: '',
-    wa1: '',
+    name1: 'Nama',
+    wa1: '08123456789',
     pin1: '',
-    name2: '',
-    wa2: '',
+    name2: 'Nama',
+    wa2: '08123456789',
     pin2: ''
   },
   goals: [],
@@ -21,7 +22,6 @@ let currentTxType = 'deposit';
 let currentAmountStr = '';
 let enteredPin = '';
 let isSettingsLoaded = false;
-let pendingWaData = { phone: '', msg: '' };
 
 function loadLocalPrefs() {
   try {
@@ -59,6 +59,13 @@ function showToast(msg) {
   toast.textContent = msg;
   toast.classList.remove('hidden');
   setTimeout(() => toast.classList.add('hidden'), 2600);
+}
+
+// CEK APAKAH TRANSAKSI SUDAH LEBIH DARI 3 HARI (TERKUNCI DI WEB)
+function isTxLocked(txDateStr) {
+  const txTime = new Date(txDateStr).getTime();
+  if (isNaN(txTime)) return false;
+  return (Date.now() - txTime) > THREE_DAYS_MS;
 }
 
 // IDENTITAS & PASANGAN SESUAI DATA YANG DIINPUTKAN DI SETTINGS / SHEET
@@ -122,7 +129,8 @@ async function fetchCloudData(showSuccessToast = false) {
       }));
       state.wishlist = (data.wishlist || []).map(w => ({
         ...w,
-        price: Number(w.price || 0)
+        price: Number(w.price || 0),
+        done: String(w.done).toLowerCase() === 'true'
       }));
 
       isSettingsLoaded = true;
@@ -170,7 +178,7 @@ async function postCloudAction(payload, loadingMsg = 'Menyimpan...') {
     return true;
   } catch (err) {
     console.error('Error simpan:', err);
-    showToast('Gagal menyimpan: ' + err.message);
+    showToast(err.message);
     return false;
   } finally {
     setLoading(false);
@@ -490,6 +498,7 @@ function buildTxItemHTML(t) {
   const goalLabel = goal ? goal.title : 'Tabungan Umum';
   const dateStr = new Date(t.date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
   const sign = t.type === 'deposit' ? '+' : '−';
+  const locked = isTxLocked(t.date);
 
   let avatarHtml = '';
   let actorLabel = '';
@@ -509,6 +518,15 @@ function buildTxItemHTML(t) {
     actorLabel = personName;
   }
 
+  // Jika sudah > 3 hari, tampilkan ikon gembok (tidak bisa dihapus dari web)
+  const actionBtnHtml = locked
+    ? `<button class="btn-tx-del" style="opacity: 0.45;" onclick="showToast('Transaksi > 3 hari terkunci. Hapus lewat Spreadsheet.')" title="Terkunci (> 3 hari)">
+         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+       </button>`
+    : `<button class="btn-tx-del" onclick="deleteTx('${t.id}')" title="Hapus">
+         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+       </button>`;
+
   return `
     <div class="tx-item">
       <div class="tx-left">
@@ -520,9 +538,7 @@ function buildTxItemHTML(t) {
       </div>
       <div class="tx-right">
         <div class="tx-amount ${t.type} money-value">${sign}${formatRp(t.amount)}</div>
-        <button class="btn-tx-del" onclick="deleteTx('${t.id}')" title="Hapus">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-        </button>
+        ${actionBtnHtml}
       </div>
     </div>
   `;
@@ -534,16 +550,33 @@ function renderWishlist() {
     box.innerHTML = '<p class="section-desc">Belum ada wishlist. Yuk tulis impian kalian berdua!</p>';
     return;
   }
-  box.innerHTML = state.wishlist.map(w => `
-    <div class="wish-card">
-      <div>
-        <div class="goal-title">${w.title}</div>
-        <div class="tx-sub money-value">Estimasi: ${formatRp(w.price)} ${w.note ? '• ' + w.note : ''}</div>
+
+  const sortedWish = [...state.wishlist].sort((a, b) => Number(a.done) - Number(b.done));
+
+  box.innerHTML = sortedWish.map(w => `
+    <div class="wish-card ${w.done ? 'fulfilled' : ''}">
+      <div class="wish-top">
+        <div>
+          <div class="goal-title">${w.title}</div>
+          <div class="tx-sub money-value">Estimasi: ${formatRp(w.price)}${w.note ? ' • ' + w.note : ''}</div>
+        </div>
+        ${w.done ? '<span class="wish-done-badge">Terpenuhi</span>' : ''}
       </div>
-      <div class="wish-actions">
-        <button class="btn-sm-primary" onclick="convertWishToGoal('${w.id}')">Nabungin</button>
-        <button class="btn-tx-del" onclick="deleteWish('${w.id}')" title="Hapus">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+
+      <div class="wish-footer-actions">
+        <button class="wish-btn-done ${w.done ? 'active' : ''}" onclick="toggleWishDone('${w.id}')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          Terpenuhi
+        </button>
+        <button class="wish-btn-save" onclick="convertWishToGoal('${w.id}')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+          Nabungin
+        </button>
+        <button class="wish-icon-btn edit" onclick="openEditWishModal('${w.id}')" title="Edit Wishlist">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+        </button>
+        <button class="wish-icon-btn del" onclick="deleteWish('${w.id}')" title="Hapus Wishlist">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
         </button>
       </div>
     </div>
@@ -680,6 +713,12 @@ async function submitTransaction() {
 }
 
 async function deleteTx(id) {
+  const tx = state.transactions.find(t => String(t.id) === String(id));
+  if (tx && isTxLocked(tx.date)) {
+    showToast('Transaksi > 3 hari terkunci. Hapus langsung di Spreadsheet.');
+    return;
+  }
+
   if (!confirm('Hapus catatan transaksi ini dari Spreadsheet?')) return;
   const ok = await postCloudAction({ action: 'delete_transaction', id }, 'Menghapus transaksi...');
   if (!ok) return;
@@ -741,22 +780,63 @@ async function deleteGoal(id) {
 
 // WISHLIST CRUD
 function openWishModal() {
+  document.getElementById('modal-wish-title').textContent = 'Tambah Wishlist Berdua';
+  document.getElementById('btn-submit-wish').textContent = 'Simpan Wishlist';
+  document.getElementById('wish-edit-id').value = '';
   document.getElementById('wish-title').value = '';
   document.getElementById('wish-price').value = '';
   document.getElementById('wish-note').value = '';
   document.getElementById('modal-wish').classList.remove('hidden');
 }
 
+function openEditWishModal(id) {
+  const wish = state.wishlist.find(w => String(w.id) === String(id));
+  if (!wish) return;
+
+  document.getElementById('modal-wish-title').textContent = 'Edit Wishlist';
+  document.getElementById('btn-submit-wish').textContent = 'Simpan Perubahan';
+  document.getElementById('wish-edit-id').value = wish.id;
+  document.getElementById('wish-title').value = wish.title;
+  document.getElementById('wish-price').value = wish.price;
+  document.getElementById('wish-note').value = wish.note || '';
+  document.getElementById('modal-wish').classList.remove('hidden');
+}
+
 async function submitWish() {
+  const editId = document.getElementById('wish-edit-id').value.trim();
   const title = document.getElementById('wish-title').value.trim();
   const price = Number(document.getElementById('wish-price').value);
   const note = document.getElementById('wish-note').value.trim();
+
   if (!title || price <= 0) {
     showToast('Isi nama barang dan estimasi harga');
     return;
   }
 
-  const newWish = { id: 'w_' + Date.now(), title, price, note };
+  if (editId) {
+    const existing = state.wishlist.find(w => String(w.id) === editId);
+    const updatedWish = {
+      id: editId,
+      title,
+      price,
+      note,
+      done: existing ? !!existing.done : false
+    };
+    const ok = await postCloudAction({ action: 'update_wish', data: updatedWish }, 'Memperbarui wishlist...');
+    if (!ok) return;
+
+    if (existing) {
+      existing.title = title;
+      existing.price = price;
+      existing.note = note;
+    }
+    closeModal('modal-wish');
+    renderWishlist();
+    showToast('Wishlist diperbarui');
+    return;
+  }
+
+  const newWish = { id: 'w_' + Date.now(), title, price, note, done: false };
   const ok = await postCloudAction({ action: 'add_wish', data: newWish }, 'Menyimpan wishlist...');
   if (!ok) return;
 
@@ -764,6 +844,19 @@ async function submitWish() {
   closeModal('modal-wish');
   renderWishlist();
   showToast('Wishlist ditambahkan');
+}
+
+async function toggleWishDone(id) {
+  const wish = state.wishlist.find(w => String(w.id) === String(id));
+  if (!wish) return;
+
+  const updated = { ...wish, done: !wish.done };
+  const ok = await postCloudAction({ action: 'update_wish', data: updated }, 'Memperbarui status...');
+  if (!ok) return;
+
+  wish.done = updated.done;
+  renderWishlist();
+  showToast(wish.done ? 'Wishlist ditandai terpenuhi' : 'Status terpenuhi dibatalkan');
 }
 
 async function convertWishToGoal(id) {
@@ -791,64 +884,25 @@ async function convertWishToGoal(id) {
 }
 
 async function deleteWish(id) {
+  if (!confirm('Hapus item wishlist ini?')) return;
   const ok = await postCloudAction({ action: 'delete_wish', id }, 'Menghapus wishlist...');
   if (!ok) return;
   state.wishlist = state.wishlist.filter(w => String(w.id) !== String(id));
   renderWishlist();
+  showToast('Wishlist dihapus');
 }
 
-// WHATSAPP DENGAN PILIHAN APLIKASI (WA BIASA / WA BUSINESS / APP CHOOSER)
+// LANGSUNG TAMPILKAN PILIHAN APLIKASI WA BAWAAN HP (SEKALI KLIK)
 function openWhatsApp(rawPhone, msg) {
   const phone = normalizePhone(rawPhone);
-  pendingWaData = { phone, msg };
-
-  const partner = getPartnerInfo();
-  const descEl = document.getElementById('wa-modal-desc');
-  if (descEl) {
-    descEl.textContent = `Tujuan: ${partner.partnerName} (${phone || 'Pilih Kontak'})`;
-  }
-  document.getElementById('modal-wa-app').classList.remove('hidden');
-}
-
-function launchWhatsApp(mode) {
-  const { phone, msg } = pendingWaData;
   const encodedText = encodeURIComponent(msg);
   const query = phone ? `phone=${phone}&text=${encodedText}` : `text=${encodedText}`;
   const isAndroid = /Android/i.test(navigator.userAgent);
 
-  closeModal('modal-wa-app');
-
-  if (mode === 'copy') {
-    navigator.clipboard.writeText(msg).then(() => {
-      showToast('Teks pesan disalin, silakan tempel di WA');
-    }).catch(() => {
-      showToast('Gagal menyalin teks');
-    });
-    return;
-  }
-
-  if (mode === 'business') {
-    if (isAndroid) {
-      window.location.href = `intent://send?${query}#Intent;scheme=whatsapp;package=com.whatsapp.w4b;end`;
-    } else {
-      window.open(`https://api.whatsapp.com/send?${query}`, '_blank');
-    }
-    return;
-  }
-
-  if (mode === 'standard') {
-    if (isAndroid) {
-      window.location.href = `intent://send?${query}#Intent;scheme=whatsapp;package=com.whatsapp;end`;
-    } else {
-      window.location.href = `whatsapp://send?${query}`;
-    }
-    return;
-  }
-
   if (isAndroid) {
     window.location.href = `intent://send?${query}#Intent;scheme=whatsapp;end`;
   } else {
-    window.href = `whatsapp://send?${query}`;
+    window.location.href = `whatsapp://send?${query}`;
   }
 }
 
