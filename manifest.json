@@ -1,0 +1,22 @@
+{
+  "name": "KitaNabung — Tabungan Berdua",
+  "short_name": "KitaNabung",
+  "description": "Catatan tabungan berdua terhubung ke Google Spreadsheet",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4f6fb",
+  "theme_color": "#4f46e5",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "images/1.jpeg",
+      "sizes": "192x192",
+      "type": "image/jpeg"
+    },
+    {
+      "src": "images/1.jpeg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}
