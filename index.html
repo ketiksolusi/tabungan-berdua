@@ -7,7 +7,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=13" />
+  <link rel="stylesheet" href="style.css?v=15" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="apple-touch-icon" href="images/1.jpeg" />
 </head>
 <body>
 
@@ -197,17 +202,33 @@
           <button class="btn-sm-outline" onclick="exportCSV()">Export CSV</button>
         </div>
 
-        <!-- FILTER RIWAYAT -->
-        <div class="filter-row">
+        <!-- FILTER RIWAYAT (TABUNGAN, PELAKU, BULAN) -->
+        <div class="filter-row three-cols">
           <select id="filter-goal" onchange="renderHistory()">
             <option value="all">Semua Tabungan</option>
           </select>
           <select id="filter-person" onchange="renderHistory()">
-            <option value="all">Semua Aktivitas</option>
+            <option value="all">Semua Pelaku</option>
             <option value="p1" id="opt-p1">Nama</option>
             <option value="p2" id="opt-p2">Nama</option>
             <option value="both">Jajan Berdua</option>
           </select>
+          <select id="filter-month" onchange="renderHistory()">
+            <option value="all">Semua Bulan</option>
+          </select>
+        </div>
+
+        <!-- RINGKASAN PEMASUKAN VS PENGELUARAN SESUAI FILTER -->
+        <div class="history-summary-box">
+          <div class="hs-item">
+            <span class="hs-label">Total Setoran</span>
+            <strong class="hs-val in money-value" id="hist-sum-in">Rp 0</strong>
+          </div>
+          <div class="hs-divider"></div>
+          <div class="hs-item">
+            <span class="hs-label">Jajan &amp; Tarik</span>
+            <strong class="hs-val out money-value" id="hist-sum-out">Rp 0</strong>
+          </div>
         </div>
 
         <div id="full-tx-list" class="tx-list"></div>
@@ -292,14 +313,14 @@
         <label id="tx-person-label">Siapa yang transaksi?</label>
         <div class="person-selector">
           <label class="person-option">
-            <input type="radio" name="tx-person" value="p1" checked>
+            <input type="radio" name="tx-person" value="p1" checked onchange="updateAvailableSaldoHint()">
             <div class="person-card">
               <img src="images/1.jpeg" alt="1" onerror="this.src='https://ui-avatars.com/api/?name=A1&background=6366f1&color=fff'">
               <span id="radio-p1-name">Nama</span>
             </div>
           </label>
           <label class="person-option">
-            <input type="radio" name="tx-person" value="p2">
+            <input type="radio" name="tx-person" value="p2" onchange="updateAvailableSaldoHint()">
             <div class="person-card">
               <img src="images/2.jpeg" alt="2" onerror="this.src='https://ui-avatars.com/api/?name=A2&background=ec4899&color=fff'">
               <span id="radio-p2-name">Nama</span>
@@ -318,7 +339,8 @@
 
       <div class="form-group">
         <label>Sumber / Tujuan Tabungan</label>
-        <select id="tx-goal"></select>
+        <select id="tx-goal" onchange="updateAvailableSaldoHint()"></select>
+        <div id="tx-saldo-hint" class="saldo-hint hidden"></div>
       </div>
 
       <div class="form-group">
@@ -349,13 +371,14 @@
     </div>
   </div>
 
-  <!-- MODAL: TAMBAH CELENGAN -->
+  <!-- MODAL: TAMBAH / EDIT CELENGAN -->
   <div id="modal-goal" class="modal-backdrop hidden">
     <div class="modal-sheet">
       <div class="modal-header">
-        <h3>Buat Celengan Baru</h3>
+        <h3 id="modal-goal-title">Buat Celengan Baru</h3>
         <button class="close-btn" onclick="closeModal('modal-goal')">&times;</button>
       </div>
+      <input type="hidden" id="goal-edit-id" value="">
       <div class="form-group">
         <label>Nama Tujuan Tabungan</label>
         <input type="text" id="goal-title" placeholder="Contoh: Liburan Akhir Tahun">
@@ -375,7 +398,7 @@
         <label>Dana Disimpan Di (Rekening/E-Wallet)</label>
         <input type="text" id="goal-holder" placeholder="Contoh: SeaBank / DANA">
       </div>
-      <button class="btn-full-primary" onclick="submitGoal()">Buat Celengan</button>
+      <button class="btn-full-primary" id="btn-submit-goal" onclick="submitGoal()">Buat Celengan</button>
     </div>
   </div>
 
@@ -406,6 +429,13 @@
   <!-- TOAST NOTIFICATION -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=14"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
 </body>
 </html>
