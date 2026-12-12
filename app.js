@@ -22,6 +22,7 @@ let currentTxType = 'deposit';
 let currentAmountStr = '';
 let enteredPin = '';
 let isSettingsLoaded = false;
+let isSyncing = false;
 
 function loadLocalPrefs() {
   try {
@@ -58,17 +59,15 @@ function showToast(msg) {
   const toast = document.getElementById('toast');
   toast.textContent = msg;
   toast.classList.remove('hidden');
-  setTimeout(() => toast.classList.add('hidden'), 2600);
+  setTimeout(() => toast.classList.add('hidden'), 2800);
 }
 
-// CEK APAKAH TRANSAKSI SUDAH LEBIH DARI 3 HARI (TERKUNCI DI WEB)
 function isTxLocked(txDateStr) {
   const txTime = new Date(txDateStr).getTime();
   if (isNaN(txTime)) return false;
   return (Date.now() - txTime) > THREE_DAYS_MS;
 }
 
-// IDENTITAS & PASANGAN SESUAI DATA YANG DIINPUTKAN DI SETTINGS / SHEET
 function getPartnerInfo() {
   const n1 = state.settings.name1 || 'Nama';
   const n2 = state.settings.name2 || 'Nama';
@@ -76,34 +75,39 @@ function getPartnerInfo() {
   const w2 = state.settings.wa2 || '08123456789';
 
   if (currentUser === 'p2') {
-    return {
-      meKey: 'p2',
-      meName: n2,
-      partnerName: n1,
-      partnerWa: w1
-    };
+    return { meKey: 'p2', meName: n2, partnerName: n1, partnerWa: w1 };
   }
-  return {
-    meKey: 'p1',
-    meName: n1,
-    partnerName: n2,
-    partnerWa: w2
-  };
+  return { meKey: 'p1', meName: n1, partnerName: n2, partnerWa: w2 };
 }
 
-// INIT
+// INIT & AUTO-SYNC SAAT TAB / APLIKASI AKTIF KEMBALI
 document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('lock-screen').classList.add('hidden');
   applyTheme();
   applyPrivacy();
   syncSettingsUI();
   renderAll();
-  await fetchCloudData(false);
+  await fetchCloudData(false, true);
 });
 
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    fetchCloudData(false, false);
+  }
+});
+
+setInterval(() => {
+  if (document.visibilityState === 'visible') {
+    fetchCloudData(false, false);
+  }
+}, 45000);
+
 // CLOUD API (GOOGLE SPREADSHEET)
-async function fetchCloudData(showSuccessToast = false) {
-  setLoading(true, 'Memuat data...');
+async function fetchCloudData(showSuccessToast = false, showLoadingOverlay = true) {
+  if (isSyncing) return;
+  isSyncing = true;
+  if (showLoadingOverlay) setLoading(true, 'Memuat data...');
+
   try {
     const res = await fetch(`${GAS_URL}?t=${Date.now()}`);
     const data = await res.json();
@@ -130,7 +134,8 @@ async function fetchCloudData(showSuccessToast = false) {
       state.wishlist = (data.wishlist || []).map(w => ({
         ...w,
         price: Number(w.price || 0),
-        done: String(w.done).toLowerCase() === 'true'
+        done: String(w.done).toLowerCase() === 'true',
+        goalId: String(w.goalId || '').trim()
       }));
 
       isSettingsLoaded = true;
@@ -139,14 +144,17 @@ async function fetchCloudData(showSuccessToast = false) {
       renderAll();
 
       if (showSuccessToast) showToast('Data tersinkron dari Spreadsheet');
-    } else {
+    } else if (showLoadingOverlay) {
       showToast('Gagal memuat: ' + (data.message || 'Error'));
     }
   } catch (err) {
     console.error(err);
-    showToast('Gagal terhubung ke Spreadsheet. Cek koneksi internet.');
+    if (showLoadingOverlay) {
+      showToast('Gagal terhubung ke Spreadsheet. Cek koneksi internet.');
+    }
   } finally {
-    setLoading(false);
+    isSyncing = false;
+    if (showLoadingOverlay) setLoading(false);
   }
 }
 
@@ -287,9 +295,10 @@ function switchTab(tabName) {
   });
 }
 
-// CALCULATIONS
+// CALCULATIONS (TERMASUK TABUNGAN UMUM & PER CELENGAN)
 function getGoalStats(goalId) {
-  const txs = state.transactions.filter(t => String(t.goalId) === String(goalId));
+  const targetGoal = String(goalId || 'general');
+  const txs = state.transactions.filter(t => String(t.goalId || 'general') === targetGoal);
   let p1 = 0, p2 = 0;
   txs.forEach(t => {
     const amt = Number(t.amount || 0);
@@ -304,7 +313,11 @@ function getGoalStats(goalId) {
       else if (t.person === 'p2') p2 -= amt;
     }
   });
-  return { p1: Math.max(0, p1), p2: Math.max(0, p2), total: p1 + p2 };
+  return {
+    p1: Math.max(0, Math.round(p1)),
+    p2: Math.max(0, Math.round(p2)),
+    total: Math.max(0, Math.round(p1 + p2))
+  };
 }
 
 function calculateStreak() {
@@ -391,6 +404,7 @@ function renderAll() {
   renderGoals();
   renderWishlist();
   populateGoalSelects();
+  populateMonthSelect();
   renderHistory();
 }
 
@@ -417,7 +431,9 @@ function renderGoals() {
   homeList.innerHTML = '';
   allList.innerHTML = '';
 
-  state.goals.forEach((g, idx) => {
+  const orderedGoals = [...state.goals].reverse();
+
+  orderedGoals.forEach((g, idx) => {
     const stats = getGoalStats(g.id);
     const pct = g.target > 0 ? Math.min(100, Math.max(0, Math.round((stats.total / g.target) * 100))) : 0;
     const halfTarget = g.target / 2;
@@ -463,16 +479,41 @@ function renderGoals() {
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
             Chat
           </button>
+          <button class="action-pill edit" onclick="openEditGoalModal('${g.id}')" title="Edit Celengan">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+          </button>
           <button class="action-pill hapus" onclick="deleteGoal('${g.id}')" title="Hapus Celengan">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
           </button>
         </div>
       </div>
     `;
 
-    if (idx < 2) homeList.innerHTML += cardHtml;
+    if (idx < 3) homeList.innerHTML += cardHtml;
     allList.innerHTML += cardHtml;
   });
+}
+
+function populateMonthSelect() {
+  const monthSelect = document.getElementById('filter-month');
+  if (!monthSelect) return;
+  const currentVal = monthSelect.value || 'all';
+
+  const months = [...new Set(
+    state.transactions
+      .map(t => String(t.date || '').slice(0, 7))
+      .filter(m => /^\d{4}-\d{2}$/.test(m))
+  )].sort().reverse();
+
+  const formatter = new Intl.DateTimeFormat('id-ID', { month: 'short', year: 'numeric' });
+  monthSelect.innerHTML = `<option value="all">Semua Bulan</option>` +
+    months.map(ym => {
+      const [y, m] = ym.split('-');
+      const label = formatter.format(new Date(Number(y), Number(m) - 1, 1));
+      return `<option value="${ym}">${label}</option>`;
+    }).join('');
+
+  monthSelect.value = months.includes(currentVal) ? currentVal : 'all';
 }
 
 function renderHistory() {
@@ -480,6 +521,7 @@ function renderHistory() {
   const fullTx = document.getElementById('full-tx-list');
   const fGoal = document.getElementById('filter-goal').value;
   const fPerson = document.getElementById('filter-person').value;
+  const fMonth = document.getElementById('filter-month') ? document.getElementById('filter-month').value : 'all';
 
   const sorted = [...state.transactions].sort((a, b) => new Date(b.date) - new Date(a.date));
 
@@ -488,9 +530,23 @@ function renderHistory() {
   const filtered = sorted.filter(t => {
     if (fGoal !== 'all' && String(t.goalId) !== fGoal) return false;
     if (fPerson !== 'all' && t.person !== fPerson) return false;
+    if (fMonth !== 'all' && String(t.date || '').slice(0, 7) !== fMonth) return false;
     return true;
   });
-  fullTx.innerHTML = filtered.map(t => buildTxItemHTML(t)).join('') || '<p class="section-desc">Belum ada transaksi tercatat.</p>';
+
+  let sumIn = 0;
+  let sumOut = 0;
+  filtered.forEach(t => {
+    const amt = Number(t.amount || 0);
+    if (t.type === 'deposit') sumIn += amt;
+    else sumOut += amt;
+  });
+  const elIn = document.getElementById('hist-sum-in');
+  const elOut = document.getElementById('hist-sum-out');
+  if (elIn) elIn.textContent = formatRp(sumIn);
+  if (elOut) elOut.textContent = formatRp(sumOut);
+
+  fullTx.innerHTML = filtered.map(t => buildTxItemHTML(t)).join('') || '<p class="section-desc">Belum ada transaksi tercatat pada filter ini.</p>';
 }
 
 function buildTxItemHTML(t) {
@@ -553,33 +609,79 @@ function renderWishlist() {
   const activeItems = state.wishlist.filter(w => !w.done);
   const doneItems = state.wishlist.filter(w => w.done);
 
-  const buildActiveCard = (w) => `
-    <div class="wish-card">
-      <div class="wish-top">
-        <div>
-          <div class="goal-title">${w.title}</div>
-          <div class="tx-sub money-value">Estimasi: ${formatRp(w.price)}${w.note ? ' • ' + w.note : ''}</div>
+  const buildActiveCard = (w) => {
+    const linkedGoal = w.goalId ? state.goals.find(g => String(g.id) === String(w.goalId)) : null;
+
+    if (linkedGoal) {
+      const stats = getGoalStats(linkedGoal.id);
+      const targetVal = Number(linkedGoal.target || w.price || 0);
+      const isFull = targetVal > 0 && stats.total >= targetVal;
+      const pct = targetVal > 0 ? Math.min(100, Math.max(0, Math.round((stats.total / targetVal) * 100))) : 0;
+
+      return `
+        <div class="wish-card">
+          <div class="wish-top">
+            <div>
+              <div class="goal-title">${w.title}</div>
+              <div class="tx-sub money-value">Target: ${formatRp(targetVal)}${w.note ? ' • ' + w.note : ''}</div>
+            </div>
+            <span class="wish-linked-badge">Sedang Ditabung</span>
+          </div>
+
+          <div class="wish-saving-box">
+            <div class="wish-saving-meta">
+              <span>Terkumpul: <strong class="money-value">${formatRp(stats.total)}</strong></span>
+              <span>${pct}%${isFull ? ' • Penuh' : ''}</span>
+            </div>
+            <div class="wish-saving-bar-bg">
+              <div class="wish-saving-bar-fill ${isFull ? 'full' : ''}" style="width: ${pct}%"></div>
+            </div>
+          </div>
+
+          <div class="wish-footer-linked">
+            <button class="wish-btn-done ${isFull ? 'ready' : 'locked-wait'}" onclick="confirmWishDone('${w.id}')">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              ${isFull ? 'Konfirmasi Terpenuhi' : 'Menunggu Penuh'}
+            </button>
+            <button class="wish-btn-goto" onclick="switchTab('goals')" title="Setor lewat menu Beranda atau Celengan">
+              Celengan
+            </button>
+            <button class="wish-icon-btn del" onclick="deleteWish('${w.id}')" title="Hapus Wishlist">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="wish-card">
+        <div class="wish-top">
+          <div>
+            <div class="goal-title">${w.title}</div>
+            <div class="tx-sub money-value">Estimasi: ${formatRp(w.price)}${w.note ? ' • ' + w.note : ''}</div>
+          </div>
+        </div>
+
+        <div class="wish-footer-actions">
+          <button class="wish-btn-done" onclick="confirmWishDone('${w.id}')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            Terpenuhi
+          </button>
+          <button class="wish-btn-save" onclick="convertWishToGoal('${w.id}')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+            Nabungin
+          </button>
+          <button class="wish-icon-btn edit" onclick="openEditWishModal('${w.id}')" title="Edit Wishlist">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+          </button>
+          <button class="wish-icon-btn del" onclick="deleteWish('${w.id}')" title="Hapus Wishlist">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+          </button>
         </div>
       </div>
-
-      <div class="wish-footer-actions">
-        <button class="wish-btn-done" onclick="confirmWishDone('${w.id}')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-          Terpenuhi
-        </button>
-        <button class="wish-btn-save" onclick="convertWishToGoal('${w.id}')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
-          Nabungin
-        </button>
-        <button class="wish-icon-btn edit" onclick="openEditWishModal('${w.id}')" title="Edit Wishlist">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-        </button>
-        <button class="wish-icon-btn del" onclick="deleteWish('${w.id}')" title="Hapus Wishlist">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-        </button>
-      </div>
-    </div>
-  `;
+    `;
+  };
 
   const buildDoneCard = (w) => `
     <div class="wish-card fulfilled">
@@ -629,7 +731,7 @@ function populateGoalSelects() {
   filterSelect.value = currentFilter || 'all';
 }
 
-// MODALS & CUSTOM KEYPAD
+// MODALS, OVERDRAFT HINT & CUSTOM KEYPAD
 function openTxModal(type = 'deposit') {
   setTxType(type);
   const activeKey = currentUser || 'p1';
@@ -640,11 +742,13 @@ function openTxModal(type = 'deposit') {
   updateAmountDisplay();
   document.getElementById('tx-note').value = '';
   document.getElementById('modal-tx').classList.remove('hidden');
+  updateAvailableSaldoHint();
 }
 
 function quickSetorGoal(goalId) {
   openTxModal('deposit');
   document.getElementById('tx-goal').value = goalId;
+  updateAvailableSaldoHint();
 }
 
 function setTxType(type) {
@@ -678,6 +782,31 @@ function setTxType(type) {
     noteLabel.textContent = 'Alasan Penarikan (Wajib)';
     noteInput.placeholder = 'Misal: Keperluan mendadak';
   }
+  updateAvailableSaldoHint();
+}
+
+function updateAvailableSaldoHint() {
+  const hintEl = document.getElementById('tx-saldo-hint');
+  if (!hintEl) return;
+
+  if (currentTxType === 'deposit') {
+    hintEl.classList.add('hidden');
+    return;
+  }
+
+  const goalId = document.getElementById('tx-goal').value || 'general';
+  const stats = getGoalStats(goalId);
+
+  if (currentTxType === 'jajan') {
+    hintEl.textContent = `Saldo tersedia di sumber ini: ${formatRp(stats.total)}`;
+    hintEl.classList.remove('hidden');
+  } else {
+    const person = document.querySelector('input[name="tx-person"]:checked')?.value || 'p1';
+    const personName = person === 'p1' ? (state.settings.name1 || 'Nama') : (state.settings.name2 || 'Nama');
+    const maxPerson = person === 'p1' ? stats.p1 : stats.p2;
+    hintEl.textContent = `Saldo ${personName} di sumber ini: ${formatRp(maxPerson)}`;
+    hintEl.classList.remove('hidden');
+  }
 }
 
 function appendDigit(d) {
@@ -709,13 +838,31 @@ async function submitTransaction() {
     : document.querySelector('input[name="tx-person"]:checked').value;
   const note = document.getElementById('tx-note').value.trim();
 
-  if (currentTxType === 'jajan' && !note) {
-    showToast('Tulis jajan apa dulu ya!');
-    return;
+  // PENCEGAHAN SALDO MINUS (OVERDRAFT CHECK)
+  if (currentTxType === 'jajan') {
+    if (!note) {
+      showToast('Tulis jajan apa dulu ya!');
+      return;
+    }
+    const stats = getGoalStats(goalId);
+    if (amount > stats.total) {
+      showToast(`Saldo tidak cukup! Maksimal jajan: ${formatRp(stats.total)}`);
+      return;
+    }
   }
-  if (currentTxType === 'withdraw' && !note) {
-    showToast('Isi alasan penarikan dana dulu ya!');
-    return;
+
+  if (currentTxType === 'withdraw') {
+    if (!note) {
+      showToast('Isi alasan penarikan dana dulu ya!');
+      return;
+    }
+    const stats = getGoalStats(goalId);
+    const maxPerson = person === 'p1' ? stats.p1 : stats.p2;
+    const personName = person === 'p1' ? (state.settings.name1 || 'Nama') : (state.settings.name2 || 'Nama');
+    if (amount > maxPerson) {
+      showToast(`Saldo ${personName} di sumber ini hanya ${formatRp(maxPerson)}`);
+      return;
+    }
   }
 
   const newTx = {
@@ -760,15 +907,34 @@ async function deleteTx(id) {
   showToast('Transaksi dihapus');
 }
 
-// GOALS CRUD
+// GOALS CRUD (TAMBAH & EDIT CELENGAN)
 function openGoalModal() {
+  document.getElementById('modal-goal-title').textContent = 'Buat Celengan Baru';
+  document.getElementById('btn-submit-goal').textContent = 'Buat Celengan';
+  document.getElementById('goal-edit-id').value = '';
   document.getElementById('goal-title').value = '';
   document.getElementById('goal-target').value = '';
+  document.getElementById('goal-split').value = 'free';
   document.getElementById('goal-holder').value = '';
   document.getElementById('modal-goal').classList.remove('hidden');
 }
 
+function openEditGoalModal(id) {
+  const goal = state.goals.find(g => String(g.id) === String(id));
+  if (!goal) return;
+
+  document.getElementById('modal-goal-title').textContent = 'Edit Celengan';
+  document.getElementById('btn-submit-goal').textContent = 'Simpan Perubahan';
+  document.getElementById('goal-edit-id').value = goal.id;
+  document.getElementById('goal-title').value = goal.title;
+  document.getElementById('goal-target').value = goal.target;
+  document.getElementById('goal-split').value = goal.split || 'free';
+  document.getElementById('goal-holder').value = goal.holder || '';
+  document.getElementById('modal-goal').classList.remove('hidden');
+}
+
 async function submitGoal() {
+  const editId = document.getElementById('goal-edit-id').value.trim();
   const title = document.getElementById('goal-title').value.trim();
   const target = Number(document.getElementById('goal-target').value);
   const split = document.getElementById('goal-split').value;
@@ -776,6 +942,31 @@ async function submitGoal() {
 
   if (!title || target <= 0) {
     showToast('Lengkapi nama tujuan dan target nominal');
+    return;
+  }
+
+  if (editId) {
+    const updatedGoal = { id: editId, title, icon: '', target, split, holder };
+    const ok = await postCloudAction({ action: 'update_goal', data: updatedGoal }, 'Memperbarui celengan...');
+    if (!ok) return;
+
+    const existing = state.goals.find(g => String(g.id) === editId);
+    if (existing) {
+      existing.title = title;
+      existing.target = target;
+      existing.split = split;
+      existing.holder = holder;
+    }
+    state.wishlist.forEach(w => {
+      if (String(w.goalId) === editId) {
+        w.title = title;
+        w.price = target;
+      }
+    });
+
+    closeModal('modal-goal');
+    renderAll();
+    showToast('Celengan diperbarui');
     return;
   }
 
@@ -805,6 +996,9 @@ async function deleteGoal(id) {
   state.goals = state.goals.filter(g => String(g.id) !== String(id));
   state.transactions.forEach(t => {
     if (String(t.goalId) === String(id)) t.goalId = 'general';
+  });
+  state.wishlist.forEach(w => {
+    if (String(w.goalId) === String(id)) w.goalId = '';
   });
   renderAll();
   showToast('Celengan dihapus');
@@ -862,7 +1056,8 @@ async function submitWish() {
       title,
       price,
       note,
-      done: false
+      done: false,
+      goalId: existing ? (existing.goalId || '') : ''
     };
     const ok = await postCloudAction({ action: 'update_wish', data: updatedWish }, 'Memperbarui wishlist...');
     if (!ok) return;
@@ -878,7 +1073,7 @@ async function submitWish() {
     return;
   }
 
-  const newWish = { id: 'w_' + Date.now(), title, price, note, done: false };
+  const newWish = { id: 'w_' + Date.now(), title, price, note, done: false, goalId: '' };
   const ok = await postCloudAction({ action: 'add_wish', data: newWish }, 'Menyimpan wishlist...');
   if (!ok) return;
 
@@ -891,6 +1086,17 @@ async function submitWish() {
 async function confirmWishDone(id) {
   const wish = state.wishlist.find(w => String(w.id) === String(id));
   if (!wish || wish.done) return;
+
+  const linkedGoal = wish.goalId ? state.goals.find(g => String(g.id) === String(wish.goalId)) : null;
+  if (linkedGoal) {
+    const stats = getGoalStats(linkedGoal.id);
+    const targetVal = Number(linkedGoal.target || wish.price || 0);
+    if (stats.total < targetVal) {
+      const kurang = formatRp(targetVal - stats.total);
+      showToast(`Celengan belum penuh (kurang ${kurang}). Setor lewat Beranda / Celengan.`);
+      return;
+    }
+  }
 
   const yakin = confirm(
     `Apakah kamu yakin wishlist "${wish.title}" sudah terpenuhi?\n\n` +
@@ -914,6 +1120,12 @@ async function convertWishToGoal(id) {
     showToast('Wishlist sudah terpenuhi');
     return;
   }
+  if (wish.goalId && state.goals.some(g => String(g.id) === String(wish.goalId))) {
+    renderAll();
+    switchTab('home');
+    showToast('Celengan sudah dibuat. Silakan setor di Beranda atau Celengan.');
+    return;
+  }
 
   const newGoal = {
     id: 'g_' + Date.now(),
@@ -924,15 +1136,18 @@ async function convertWishToGoal(id) {
     holder: 'Tabungan Bersama'
   };
 
-  const okGoal = await postCloudAction({ action: 'add_goal', data: newGoal }, 'Memindahkan ke celengan...');
+  const okGoal = await postCloudAction({ action: 'add_goal', data: newGoal }, 'Membuat celengan...');
   if (!okGoal) return;
-  await postCloudAction({ action: 'delete_wish', id }, 'Memperbarui wishlist...');
+
+  const updatedWish = { ...wish, goalId: newGoal.id };
+  const okWish = await postCloudAction({ action: 'update_wish', data: updatedWish }, 'Menghubungkan wishlist...');
+  if (!okWish) return;
 
   state.goals.push(newGoal);
-  state.wishlist = state.wishlist.filter(w => String(w.id) !== String(id));
+  wish.goalId = newGoal.id;
   renderAll();
-  switchTab('goals');
-  showToast('Wishlist dipindahkan ke Celengan');
+  switchTab('home');
+  showToast('Celengan dibuat & tampil di Beranda serta Celengan');
 }
 
 async function deleteWish(id) {
